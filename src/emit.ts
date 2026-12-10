@@ -298,10 +298,13 @@ const paramType = (t: string) => (t === "Number" ? "number" : t === "String" ? "
 export function emitWorkspace(ws: Workspace): EmitResult {
   const diagnostics: string[] = [];
 
-  // Variables: stable index per scope, in declaration order.
+  // Variables: stable index per scope, in declaration order. A declaration without a type is a plain Blockly variable
+  // that no Portal variable block can hold (the editor can leave one behind); it gets no declaration, and a reference
+  // to it is reported as an unknown variable.
+  const decls = ws.mod.variables.filter((v) => typeof v.type === "string" && v.type !== "");
   const vars = new Map<string, VarInfo>();
   const perScope = new Map<string, number>();
-  for (const decl of ws.mod.variables) {
+  for (const decl of decls) {
     const index = perScope.get(decl.type) ?? 0;
     perScope.set(decl.type, index + 1);
     vars.set(decl.id, { decl, ident: ident(decl.name), index });
@@ -350,7 +353,8 @@ export function emitWorkspace(ws: Workspace): EmitResult {
       continue;
     }
     const kind = params.length === 0 ? "global" : params[0].type;
-    const base = `${event}_${String(block.fields?.NAME).replace(/\s+/g, "_")}`;
+    // EA replaces runs of spaces with `_`; any other character not allowed in an identifier (`:`, `-`, `(`) becomes `_` too.
+    const base = `${event}_${String(block.fields?.NAME).replace(/\s+/g, "_").replace(/\W/g, "_")}`;
     const n = seen.get(base) ?? 0;
     seen.set(base, n + 1);
     const rule: Rule = { block, event, fn: n === 0 ? base : `${base}${n}`, params, kind, condNum: -1 };
@@ -397,7 +401,7 @@ export function emitWorkspace(ws: Workspace): EmitResult {
 
   // Variable declarations.
   const varsAt = out.length;
-  const scopes = [...new Set([...VAR_SECTIONS, ...ws.mod.variables.map((v) => v.type)])];
+  const scopes = [...new Set([...VAR_SECTIONS, ...decls.map((v) => v.type)])];
   for (const scope of scopes) {
     const label = scope === "CapturePoint" ? "capture point" : scope.toLowerCase();
     out.push(`// ${label} vars`);
