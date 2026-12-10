@@ -15,6 +15,8 @@ into a TypeScript script and a strings file:
 --out <folder>   where to write them (default: next to the input file)
 --sdk <folder>   the Portal SDK folder (default: PORTAL_SDK environment variable, then C:/PortalSDK).
                  The SDK is only read for the list of block and event names; nothing from it is copied.
+--keep-hash      keep a text "#" that looks like an F masked by the editor's profanity filter (in a run of single
+                 letters with F missing). By default it is restored to "F", and each one is listed either way.
 
 Warning: the conversion is not complete. The generated script may be missing, approximate or wrong in places;
 be prepared to review it and make manual fixes, and test it in a copy of your experience.
@@ -41,6 +43,8 @@ if (args.includes("--help") || args.includes("-h") || args.length === 0) {
 }
 
 const outDir = take("--out");
+const keepHash = args.includes("--keep-hash");
+if (keepHash) args.splice(args.indexOf("--keep-hash"), 1);
 const sdkPath = take("--sdk") ?? sdkPathFromEnv();
 const unknown = args.filter((a) => a.startsWith("--"));
 if (unknown.length) fail(`Unknown option ${unknown[0]}\n\n${USAGE}`);
@@ -62,7 +66,7 @@ try {
 
 let result;
 try {
-  result = convertText(text);
+  result = convertText(text, { keepHash });
 } catch (e) {
   fail(`${input} is not a Portal workspace or experience bundle: ${(e as Error).message}`);
 }
@@ -79,6 +83,11 @@ console.warn(
   "\nWarning: the conversion is not complete. The generated script may need manual fixes; " +
     "review it and test it in a copy of your experience before relying on it.",
 );
+if (result.notes.length) {
+  console.log(`\n${result.notes.length} note(s):`);
+  for (const n of result.notes) console.log(`  ${n}`);
+  if (!keepHash && result.notes.some((n) => n.startsWith("Restored"))) console.log("  (to keep them as \"#\", convert again with --keep-hash)");
+}
 if (result.diagnostics.length) {
   console.warn(`\n${result.diagnostics.length} warning(s) (the script may need attention):`);
   for (const d of result.diagnostics) console.warn(`  ${d}`);

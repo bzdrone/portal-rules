@@ -84,6 +84,8 @@ function show(base: string, r: EmitResult, maps: { filename: string; text: strin
     }),
   );
   $("maps").hidden = !maps.length;
+  $("note-list").replaceChildren(...r.notes.map((n) => Object.assign(document.createElement("li"), { textContent: n })));
+  $("notes").hidden = !r.notes.length;
   const list = $("diag-list");
   list.replaceChildren(...r.diagnostics.map((d) => Object.assign(document.createElement("li"), { textContent: d })));
   $("diagnostics").hidden = !r.diagnostics.length;

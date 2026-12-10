@@ -1,15 +1,15 @@
 // One call from file text to script + strings; shared by the CLI and the web page.
 import { extractBundle, parseBundle } from "./bundle.js";
-import { emitWorkspace } from "./emit.js";
+import { type EmitOptions, emitWorkspace } from "./emit.js";
 import { parseWorkspace } from "./workspace.js";
 
 export type EmitResult = ReturnType<typeof emitWorkspace>;
 
 /** Accepts a bare workspace or an experience bundle (JSON text); needs SDK data set with `useSdk` first. */
-export function convertText(text: string): EmitResult {
+export function convertText(text: string, options: EmitOptions = {}): EmitResult {
   const json = JSON.parse(text) as Record<string, unknown>;
   const workspace = json.workspace && !json.mod ? extractBundle(parseBundle(text)).workspace : parseWorkspace(text);
-  return emitWorkspace(workspace);
+  return emitWorkspace(workspace, options);
 }
 
 /** The maps attached to a bundle, exactly as encoded (byte-exact), with distinct file names. A plain workspace has none. */

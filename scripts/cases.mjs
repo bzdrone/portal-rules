@@ -10,6 +10,7 @@
  * @property {boolean} [maskVars] golden's variable table is unreliable: ignore variable names and declarations
  * @property {string[]} [known]   units that intentionally differ from EA (explained in docs/divergences.md)
  * @property {string[]} [extra]   units only we emit
+ * @property {Record<string, string>} [strings] strings-file entries that intentionally differ from EA's (docs/divergences.md)
  */
 
 /** @type {Case[]} */
@@ -32,7 +33,9 @@ export const cases = [
       "OngoingGlobal_Change_Sector_Action", // #3 negative step
       "OngoingGlobal_Reinforcments_UI_Animation_Action", // #3
       "OOB_Logic", // #3 (+ #1)
+      "SectorUI", // #18 the sector letters' masked F, "#" in EA's output
     ],
+    strings: { s136: "F" }, // #18
     extra: ["EmplacementSpawnerConditions", "getEmplacementSpawnerCondition", "SortedModArray"],
   },
   {

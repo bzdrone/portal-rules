@@ -1,4 +1,5 @@
 import { getSdk } from "./sdk-core.js";
+import { maskedTexts, textOf } from "./masked.js";
 import { emitStrings } from "./strings.js";
 import { type Block, type BlockRef, type Workspace, type VariableDecl, walkBlocks } from "./workspace.js";
 
@@ -8,6 +9,13 @@ export interface EmitResult {
   strings: Record<string, string>;
   /** Problems that did not stop emission (unknown block types, missing inputs...). */
   diagnostics: string[];
+  /** Changes made on purpose that the creator should know about (a masked letter restored, ...). */
+  notes: string[];
+}
+
+export interface EmitOptions {
+  /** Keep a "#" that looks like a letter masked by the editor's profanity filter, instead of restoring it (see masked.ts). */
+  keepHash?: boolean;
 }
 
 interface SubInfo {
@@ -26,6 +34,8 @@ interface Ctx {
   diagnostics: string[];
   /** Local helper functions the emitted code needs (see HELPERS). */
   helpers: Set<string>;
+  /** Text blocks to emit as another text: letters the editor's profanity filter masked (see masked.ts). */
+  restored: ReadonlyMap<Block, string>;
 }
 
 interface VarInfo {
@@ -134,7 +144,7 @@ export function expr(b: Block, ctx: Ctx): string {
     case "Number":
       return String(b.fields?.NUM ?? 0);
     case "Text":
-      return JSON.stringify(String(b.fields?.TEXT ?? ""));
+      return JSON.stringify(textOf(b, ctx.restored));
     case "Boolean":
       return String(b.fields?.BOOL).toUpperCase() === "TRUE" ? "true" : "false";
     case "variableReferenceBlock":
@@ -295,8 +305,18 @@ function subList(ws: Workspace): Block[] {
 
 const paramType = (t: string) => (t === "Number" ? "number" : t === "String" ? "string" : t === "Boolean" ? "boolean" : "any");
 
-export function emitWorkspace(ws: Workspace): EmitResult {
+export function emitWorkspace(ws: Workspace, options: EmitOptions = {}): EmitResult {
   const diagnostics: string[] = [];
+  const notes: string[] = [];
+
+  // Letters the rules editor's profanity filter saved as "#": restored, or kept with options.keepHash, and reported either way.
+  const masked = maskedTexts(ws);
+  const restored = new Map(options.keepHash ? [] : masked.map((m) => [m.block, m.restored] as const));
+  for (const m of masked) {
+    notes.push(options.keepHash
+      ? `Kept text "#" in ${m.scope}: it may be "${m.restored}" masked by the editor's profanity filter (a run of single letters with ${m.restored} missing)`
+      : `Restored text "#" to "${m.restored}" in ${m.scope}: the editor's profanity filter saves a lone ${m.restored} as "#", and the letters around it are a run with ${m.restored} missing`);
+  }
 
   // Variables: stable index per scope, in declaration order. A declaration without a type is a plain Blockly variable
   // that no Portal variable block can hold (the editor can leave one behind); it gets no declaration, and a reference
@@ -337,7 +357,7 @@ export function emitWorkspace(ws: Workspace): EmitResult {
     }
   }
 
-  const ctx: Ctx = { vars, subs, diagnostics, helpers: new Set() };
+  const ctx: Ctx = { vars, subs, diagnostics, helpers: new Set(), restored };
 
   // Rules: name, dispatch grouping and condition-state numbering.
   const seen = new Map<string, number>();
@@ -462,5 +482,5 @@ export function emitWorkspace(ws: Workspace): EmitResult {
   out.splice(varsAt, 0, ...helpers);
   out.push(...dispatch);
 
-  return { ts: `${out.join("\n")}\n`, strings: emitStrings(ws), diagnostics: [...new Set(diagnostics)] };
+  return { ts: `${out.join("\n")}\n`, strings: emitStrings(ws, restored), diagnostics: [...new Set(diagnostics)], notes };
 }

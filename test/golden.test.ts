@@ -41,8 +41,15 @@ describe.skipIf(!haveRefs)("EA golden outputs", () => {
         expect(different.sort()).toEqual([...c.known].sort());
       });
 
-      it("produces the same strings file", () => {
-        expect(result.strings).toEqual(JSON.parse(readFileSync(join(golden, c.dir, `${c.file}.strings.json`), "utf8")));
+      const goldStrings = JSON.parse(readFileSync(join(golden, c.dir, `${c.file}.strings.json`), "utf8"));
+
+      it("produces the same strings file (apart from the known differences)", () => {
+        expect(result.strings).toEqual({ ...goldStrings, ...c.strings });
+      });
+
+      it("produces EA's strings file exactly when masked letters are kept", () => {
+        const kept = emitWorkspace(parseWorkspace(readFileSync(join(mods, c.input), "utf8")), { keepHash: true });
+        expect(kept.strings).toEqual(goldStrings);
       });
     });
   }
